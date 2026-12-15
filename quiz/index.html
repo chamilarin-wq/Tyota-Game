@@ -77,6 +77,13 @@ body{display:grid;place-items:center;overflow:hidden;background:#08080a}
 .pod.p1 .place{color:var(--lime)}
 .pod.p2{height:48cqh} .pod.p3{height:38cqh}
 .empty{color:var(--muted);font-size:2.6cqh}
+.stage{position:relative}
+a.btn{text-decoration:none;display:inline-block}
+.confirm{position:absolute;inset:0;background:#000000b3;display:grid;place-items:center;z-index:10}
+.confirm-box{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:4cqh 3.5cqw;width:min(90%,60cqw);display:grid;gap:2cqh}
+.confirm-box h2{margin:0;font-size:4.4cqh}
+.confirm-box p{margin:0;font-size:2.4cqh;color:var(--muted);line-height:1.5}
+.confirm-actions{display:flex;justify-content:flex-end;gap:1.2cqw;flex-wrap:wrap}
 .status-dot{display:inline-block;width:1.2cqh;height:1.2cqh;border-radius:50%;background:var(--muted);margin-right:.6cqw;vertical-align:middle}
 .status-dot.online{background:var(--good)} .status-dot.local{background:var(--c)} .status-dot.offline{background:var(--bad)}
 </style>
@@ -93,11 +100,22 @@ body{display:grid;place-items:center;overflow:hidden;background:#08080a}
   </div>
   <div class="main" id="main"></div>
   <div class="foot">
+    <a class="btn ghost" id="homeBtn" href="../">← หน้าหลักเว็บ</a>
     <button class="btn ghost" id="fullBtn" type="button">เต็มจอ</button>
-    <button class="btn ghost" id="resetBtn" type="button">เริ่มเกมใหม่</button>
+    <button class="btn ghost" id="resetBtn" type="button">ออกไปหน้าห้อง / เริ่มใหม่</button>
     <span class="hint" id="hint">Space / Enter = ไปขั้นต่อไป</span>
     <span class="grow"></span>
     <button class="btn primary" id="nextBtn" type="button">เริ่มเกม</button>
+  </div>
+  <div class="confirm" id="confirm" hidden>
+    <div class="confirm-box" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <h2 id="confirmTitle">ออกจากเกมนี้?</h2>
+      <p>คะแนนของเกมนี้จะถูกล้าง แล้วกลับไปหน้าห้องเพื่อเริ่มเกมใหม่ ผู้เล่นยังอยู่ในห้องเดิม ไม่ต้องสแกนใหม่</p>
+      <div class="confirm-actions">
+        <button class="btn" id="cancelReset" type="button">ยกเลิก เล่นต่อ</button>
+        <button class="btn primary" id="confirmReset" type="button">ล้างคะแนน กลับหน้าห้อง</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -305,16 +323,24 @@ body{display:grid;place-items:center;overflow:hidden;background:#08080a}
     if (e.target.closest && e.target.closest("button,input")) return;
     if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") { e.preventDefault(); next(); }
   });
-  var armed = null, resetBtn = $("resetBtn");
-  resetBtn.addEventListener("click", function () {
-    if (!armed) {
-      resetBtn.textContent = "กดอีกครั้งเพื่อล้างคะแนนทั้งหมด";
-      armed = setTimeout(function () { armed = null; resetBtn.textContent = "เริ่มเกมใหม่"; }, 4000);
-      return;
-    }
-    clearTimeout(armed); armed = null; resetBtn.textContent = "เริ่มเกมใหม่";
-    var oldRoom = S.room;
-    S = fresh(); S.room = oldRoom; save(); render(); broadcast();
+  // Leave the current game: confirm in the page, then back to the lobby with scores cleared.
+  // Joined players stay in the room, so nobody has to scan again.
+  var confirmBox = $("confirm");
+  function openConfirm() {
+    if (S.phase === "lobby") return;            // nothing to leave
+    confirmBox.hidden = false; $("cancelReset").focus();
+  }
+  function closeConfirm() { confirmBox.hidden = true; }
+  $("resetBtn").addEventListener("click", openConfirm);
+  $("cancelReset").addEventListener("click", closeConfirm);
+  $("confirmReset").addEventListener("click", function () {
+    var keep = S.players, room = S.room;
+    S = fresh(); S.room = room;
+    Object.keys(keep).forEach(function (pid) { S.players[pid] = { name: keep[pid].name, score: 0, last: 0, rank: 0 }; });
+    save(); closeConfirm(); render(); broadcast();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { if (confirmBox.hidden) openConfirm(); else closeConfirm(); }
   });
   $("fullBtn").addEventListener("click", function () {
     var d = document;
