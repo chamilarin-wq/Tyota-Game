@@ -18,7 +18,8 @@ window.QuizNet = function (room, onEvent, onStatus) {
     status("connecting");
     ch.subscribe(function (st) {
       if (st === "SUBSCRIBED") status("online");
-      else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT" || st === "CLOSED") status("offline");
+      else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT") status("offline");
+      else if (st === "CLOSED") status("connecting");   // the client reconnects by itself
     });
     return {
       mode: "online",
