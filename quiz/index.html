@@ -44,6 +44,26 @@ body{display:grid;place-items:center;overflow:hidden;background:#08080a}
 .timer span{display:grid;place-items:center;width:9.6cqh;height:9.6cqh;border-radius:50%;background:var(--ink)}
 .timer.hurry span{color:#fff;background:#d4111d;animation:pulse 1s ease-in-out infinite}
 @keyframes pulse{50%{transform:scale(1.08)}}
+/* leaderboard: rows slide from their old rank to the new one */
+.row{position:relative}
+.row.go{transition:transform .9s cubic-bezier(.2,.85,.25,1),opacity .6s}
+.row .mv{margin-left:1.2cqw;font-size:.55em;font-weight:700;padding:.15em .6em;border-radius:99px;vertical-align:middle}
+.mv.up{background:#13803f;color:#fff} .mv.down{background:#8f0711;color:#fff}
+.row.climbed.go{animation:climb 1.4s .9s 1}
+@keyframes climb{35%{box-shadow:0 0 0 .5cqh #13803f}}
+/* podium: steps rise one by one, names unblur */
+.board.final{position:relative}
+.podium{overflow:hidden;padding-top:2cqh}
+.pod{transform:translateY(105%);opacity:0;transition:transform 1s cubic-bezier(.2,.9,.3,1.15),opacity .5s}
+.pod.up{transform:none;opacity:1}
+.pod .nm{transition:filter .7s,opacity .7s}
+.pod .nm.masked{filter:blur(1.6cqh);opacity:.55}
+.pod .sc{opacity:0;transition:opacity .5s .3s}
+.pod.named .sc{opacity:1}
+.pod.p1.named{animation:winner 1.2s ease-out 1}
+@keyframes winner{40%{transform:scale(1.05)}}
+.confetti{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.row.go,.pod,.pod .nm,.pod .sc{transition:none}.pod.p1.named,.row.climbed.go{animation:none}}
 @media (prefers-reduced-motion:reduce){.timer.hurry span{animation:none}}
 .timer.done{background:var(--panel-2);color:var(--muted)}
 .qbody{flex:1;min-height:0;display:flex;gap:2.4cqw;align-items:stretch}
@@ -196,6 +216,7 @@ a.btn{text-decoration:none;display:inline-block}
       });
       msg.res = res;
     }
+    if (S.phase === "final") msg.wait = Math.max(0, (S.finalAt || 0) + 11500 - Date.now());   // phones keep the result hidden until 1st place is revealed
     net.send("state", msg);
   }
 
@@ -235,7 +256,7 @@ a.btn{text-decoration:none;display:inline-block}
     else if (S.phase === "reveal") { S.phase = "board"; save(); render(); broadcast(); }
     else if (S.phase === "board") {
       if (S.qi + 1 < Q.questions.length) startQuestion(S.qi + 1);
-      else { S.phase = "final"; save(); render(); broadcast(); }
+      else { S.phase = "final"; S.finalAt = Date.now(); save(); render(); broadcast(); }
     }
   }
   setInterval(function () {
@@ -282,7 +303,88 @@ a.btn{text-decoration:none;display:inline-block}
     var el = $("answeredN");
     if (el) el.textContent = Object.keys(S.answers).length;
   }
+  // ---------- animations ----------
+  var timers = [];
+  var later = function (ms, fn) { timers.push(setTimeout(fn, ms)); };
+  var calm = function () { return window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; };
+  function countUp(el, from, to, ms) {
+    var t0 = performance.now();
+    (function step(t) {
+      var k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = Math.round(from + (to - from) * e);
+      if (k < 1) requestAnimationFrame(step);
+    })(t0);
+  }
+  // Leaderboard: rows start where they were before this question, then slide to their new place.
+  function animateBoard() {
+    var rows = Array.prototype.slice.call(document.querySelectorAll("#rows .row"));
+    if (!rows.length) return;
+    var stepPx = rows.length > 1 ? rows[1].offsetTop - rows[0].offsetTop : rows[0].offsetHeight + 12;
+    var moved = false;
+    rows.forEach(function (row) {
+      var was = Number(row.dataset.was), i = Number(row.dataset.i);
+      var from = Math.min(was, rows.length);                 // came up from below the top 5
+      if (from !== i) moved = true;
+      if (!calm()) {
+        row.style.transform = "translateY(" + (from - i) * stepPx + "px)";
+        if (was >= rows.length) row.style.opacity = "0";
+      }
+    });
+    rows[0].getBoundingClientRect();                         // apply the start positions
+    later(450, function () {
+      if (moved && !calm()) A.whoosh();
+      rows.forEach(function (row) {
+        row.classList.add("go"); row.style.transform = ""; row.style.opacity = "";
+        var sc = row.querySelector(".sc");
+        countUp(sc, Number(sc.dataset.from), Number(sc.dataset.to), calm() ? 1 : 1100);
+      });
+    });
+  }
+  // Podium: 3rd, then 2nd, then 1st — each rises, then the name is revealed. Drumrolls in between, confetti at the end.
+  function runPodium(count) {
+    var fast = calm();
+    function show(place, at, nameAt, drum) {
+      if (drum) later(at - drum * 1000, function () { A.drumroll(drum); });
+      later(at, function () { var p = $("pod" + place); if (p) p.classList.add("up"); });
+      later(nameAt, function () {
+        var p = $("pod" + place); if (!p) return;
+        p.querySelector(".nm").classList.remove("masked"); p.classList.add("named");
+        if (place === 1) { A.fanfare(); $("finalTitle").textContent = "แฟนพันธุ์ทนตัวจริง!"; confetti(); }
+        else A.pop();
+      });
+    }
+    A.duck(true);
+    if (fast) { [3, 2, 1].forEach(function (p, k) { show(p, 200 + k * 300, 300 + k * 300, 0); }); return; }
+    show(3, 1800, 2900, 1.6);
+    show(2, 5200, 6300, 1.8);
+    show(1, 9300, 11000, 3.2);
+    later(14000, function () { A.duck(false); });
+  }
+  function confetti() {
+    var cv = $("confetti"); if (!cv || calm()) return;
+    var box = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    cv.width = box.width * dpr; cv.height = box.height * dpr;
+    var c = cv.getContext("2d"); c.scale(dpr, dpr);
+    var colors = ["#d4111d", "#ffffff", "#1b1a19", "#e7dcc2", "#ff4d57"];
+    var bits = [];
+    for (var i = 0; i < 220; i++) bits.push({
+      x: box.width / 2 + (Math.random() - .5) * box.width * .3, y: box.height * .35,
+      vx: (Math.random() - .5) * 14, vy: -Math.random() * 13 - 4, r: Math.random() * 6.3, vr: (Math.random() - .5) * .4,
+      w: 6 + Math.random() * 8, h: 4 + Math.random() * 6, col: colors[i % colors.length],
+    });
+    var t0 = performance.now();
+    (function frame(t) {
+      c.clearRect(0, 0, box.width, box.height);
+      bits.forEach(function (b) {
+        b.vy += .32; b.vx *= .99; b.x += b.vx; b.y += b.vy; b.r += b.vr;
+        c.save(); c.translate(b.x, b.y); c.rotate(b.r); c.fillStyle = b.col; c.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); c.restore();
+      });
+      if (t - t0 < 5000) requestAnimationFrame(frame); else c.clearRect(0, 0, box.width, box.height);
+    })(t0);
+  }
+
   function render() {
+    timers.forEach(clearTimeout); timers = [];
     updatePills();
     var q = Q.questions[S.qi], n = Q.questions.length;
     if (S.phase === "lobby") {
@@ -322,22 +424,34 @@ a.btn{text-decoration:none;display:inline-block}
             '<div class="tiles">' + tilesHtml(q, showRes) + "</div>");
       nextBtn.textContent = showRes ? "ดูตารางคะแนน →" : "เฉลยเลย";
     } else if (S.phase === "board") {
-      var top = ranks().slice(0, 5);
+      var now = ranks(), top = now.slice(0, 5);
+      // ranking before this question, so rows can slide from their old place to the new one
+      var before = now.slice().sort(function (a, b) {
+        return (b[1].score - b[1].last) - (a[1].score - a[1].last) || a[1].name.localeCompare(b[1].name);
+      }).map(function (r) { return r[0]; });
       main.innerHTML = '<div class="board"><h2>ตารางคะแนน หลังคำถามที่ ' + (S.qi + 1) + "</h2>" +
-        (top.length ? '<div class="rows">' + top.map(function (r, i) {
-          return '<div class="row"><span class="rk">' + (i + 1) + '</span><span class="nm">' + esc(r[1].name) + "</span>" +
-                 '<span class="dl">' + (r[1].last ? "+" + r[1].last : "") + '</span><span class="sc">' + r[1].score + "</span></div>";
+        (top.length ? '<div class="rows" id="rows">' + top.map(function (r, i) {
+          var was = before.indexOf(r[0]), mv = S.qi === 0 ? 0 : was - i;
+          var badge = mv > 0 ? '<span class="mv up">▲ ' + mv + "</span>" : mv < 0 ? '<span class="mv down">▼ ' + (-mv) + "</span>" : "";
+          return '<div class="row' + (mv > 0 ? " climbed" : "") + '" data-was="' + was + '" data-i="' + i + '"><span class="rk">' + (i + 1) + "</span>" +
+                 '<span class="nm">' + esc(r[1].name) + badge + "</span>" +
+                 '<span class="dl">' + (r[1].last ? "+" + r[1].last : "") + "</span>" +
+                 '<span class="sc" data-from="' + (r[1].score - r[1].last) + '" data-to="' + r[1].score + '">' + (r[1].score - r[1].last) + "</span></div>";
         }).join("") + "</div>" : '<p class="empty">ยังไม่มีผู้เล่น</p>') + "</div>";
       nextBtn.textContent = S.qi + 1 < n ? "คำถามต่อไป →" : "ประกาศผล →";
+      animateBoard();
     } else if (S.phase === "final") {
       var all = ranks();
       var pod = [1, 0, 2].map(function (i) {
         var r = all[i];
-        return '<div class="pod p' + (i + 1) + '"><span class="place">' + (i + 1) + '</span><span class="nm">' + (r ? esc(r[1].name) : "—") +
-               '</span><span class="sc">' + (r ? r[1].score + " คะแนน" : "") + "</span></div>";
+        return '<div class="pod p' + (i + 1) + '" id="pod' + (i + 1) + '"><span class="place">' + (i + 1) + "</span>" +
+               '<span class="nm masked">' + (r ? esc(r[1].name) : "—") + "</span>" +
+               '<span class="sc">' + (r ? r[1].score + " คะแนน" : "") + "</span></div>";
       }).join("");
-      main.innerHTML = '<div class="board"><h2>แฟนพันธุ์ทนตัวจริง!</h2><div class="podium">' + pod + "</div></div>";
+      main.innerHTML = '<div class="board final"><h2 id="finalTitle">ใครคือแฟนพันธุ์ทนตัวจริง?</h2><div class="podium">' + pod +
+                       '</div><canvas class="confetti" id="confetti"></canvas></div>';
       nextBtn.textContent = "จบเกม";
+      runPodium(all.length);
     }
     nextBtn.disabled = S.phase === "final";
   }

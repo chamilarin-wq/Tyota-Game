@@ -162,6 +162,11 @@ input:focus{border-color:var(--lime);outline:none}
         '<div class="score-card"><div class="row"><span>ข้อนี้</span><b>+' + (res ? res[1] : 0) + "</b></div>" +
         '<div class="row"><span>คะแนนรวม</span><b>' + (res ? res[0] : 0) + "</b></div>" +
         '<div class="row"><span>อันดับ</span><b>' + (res ? res[2] : "-") + " / " + st.n + "</b></div></div></div>";
+    } else if (st.phase === "final" && st.wait > 0) {
+      // the big screen is still revealing the podium — keep the result a surprise
+      view.innerHTML = '<div class="center"><div class="big">?</div><h1>ลุ้นผลบนจอใหญ่!</h1><p class="muted">ผลของคุณจะขึ้นหลังประกาศอันดับ 1</p></div>';
+      var waitFor = st.wait; st.wait = 0;
+      setTimeout(function () { if (st && st.phase === "final") { lastKey = ""; render(); } }, waitFor);
     } else if (st.phase === "final") {
       view.innerHTML = '<div class="center"><p class="muted">จบเกมแล้ว</p><div class="big">อันดับ ' + (res ? res[2] : "-") + "</div>" +
         '<h1>' + (res ? res[0] : 0) + " คะแนน</h1><p class=\"muted\">จาก " + st.n + " คน · ขอบคุณที่ร่วมสนุก!</p></div>";

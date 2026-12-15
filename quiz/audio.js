@@ -78,5 +78,32 @@ window.QuizAudio = (function () {
       if (!init()) return; var t = ctx.currentTime;
       [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) { osc("triangle", f, t + i * 0.09, 0.35, 0.3, sfxBus); });
     },
+    whoosh: function () {                     // leaderboard rows sliding
+      if (!init()) return; var t = ctx.currentTime;
+      var s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = noise; f.type = "bandpass"; f.Q.value = 1.2;
+      f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(3200, t + 0.7);
+      env(g, t, 0.25, 0.35, 0.5);
+      s.connect(f); f.connect(g); g.connect(sfxBus); s.start(t); s.stop(t + 0.9);
+    },
+    pop: function () {
+      if (!init()) return; var t = ctx.currentTime;
+      osc("sine", 660, t, 0.18, 0.4, sfxBus, 1320);
+      hiss(t, 0.06, 0.2, 3000, sfxBus);
+    },
+    drumroll: function (sec) {                // snare roll that speeds up and swells, ends on a crash
+      if (!init()) return; var t = ctx.currentTime, end = t + sec, gap = 0.09, vol = 0.12;
+      while (t < end) { hiss(t, 0.05, vol, 1500, sfxBus); t += gap; gap = Math.max(0.035, gap * 0.97); vol = Math.min(0.5, vol * 1.035); }
+      hiss(end, 1.2, 0.6, 4000, sfxBus);
+      osc("sine", 110, end, 0.5, 0.6, sfxBus, 40);
+    },
+    fanfare: function () {
+      if (!init()) return; var t = ctx.currentTime;
+      var seq = [[523.25, 0, .18], [659.25, .18, .18], [783.99, .36, .18], [1046.5, .54, .9]];
+      seq.forEach(function (n) {
+        [1, 1.5, 2].forEach(function (m, k) { osc(k ? "square" : "sawtooth", n[0] * (k === 1 ? 0.75 : m === 2 ? 0.5 : 1), t + n[1], n[2], k ? 0.06 : 0.16, sfxBus); });
+      });
+      [261.63, 329.63, 392.0, 523.25].forEach(function (f) { osc("sawtooth", f, t + 0.54, 1.4, 0.07, sfxBus); });
+    },
   };
 })();
