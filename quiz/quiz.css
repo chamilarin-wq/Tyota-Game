@@ -1,0 +1,37 @@
+/* แฟนพันธุ์ทน quiz — shared styles for the big screen (index.html) and phones (play.html).
+   Watch Party look: Toyota red band, dark stage, lime highlight; four answer colours A–D. */
+:root{
+  --red:#eb0a1e; --red-deep:#a90015; --ink:#121317; --panel:#1c1d23; --panel-2:#26272f;
+  --line:#ffffff1f; --text:#f5f5f7; --muted:#b9bbc6; --lime:#e1ff83;
+  --a:#d7f75b; --b:#5ed3f3; --c:#ffb547; --d:#ff7eb6; --on-tile:#141414;
+  --good:#3ddc84; --bad:#ff5d6c;
+  --font:"Kanit","Leelawadee UI",Tahoma,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--ink);color:var(--text);font-family:var(--font);-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer;border:0}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
+[hidden]{display:none!important}
+
+.band{background:linear-gradient(100deg,var(--red) 0%,#c40619 70%,var(--red-deep) 100%);display:flex;align-items:center;gap:18px;padding:12px clamp(16px,2.4vw,40px)}
+.band .logo{height:clamp(22px,2.4vw,38px);mix-blend-mode:screen}
+.band .title{font-weight:700;font-size:clamp(16px,1.5vw,26px);letter-spacing:.02em}
+.band .grow{flex:1}
+.pill{background:#00000033;border:1px solid #ffffff40;border-radius:99px;padding:6px 14px;font-size:clamp(13px,1vw,18px);white-space:nowrap}
+.pill b{font-weight:700}
+.btn{background:var(--panel-2);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:12px 22px;font-weight:600;font-size:clamp(15px,1.1vw,20px)}
+.btn:hover:not(:disabled){border-color:#ffffff60}
+.btn.primary{background:var(--lime);color:var(--on-tile);border-color:transparent;font-weight:700}
+.btn.ghost{background:transparent}
+
+/* answer tiles */
+.tile{position:relative;display:flex;align-items:center;gap:clamp(10px,1.2vw,20px);border-radius:16px;padding:clamp(12px,1.4vw,26px);color:var(--on-tile);font-weight:700;text-align:left;min-height:0;overflow:hidden;transition:opacity .25s,transform .25s}
+.tile[data-i="0"]{background:var(--a)} .tile[data-i="1"]{background:var(--b)}
+.tile[data-i="2"]{background:var(--c)} .tile[data-i="3"]{background:var(--d)}
+.tile .let{flex:none;display:grid;place-items:center;width:1.9em;height:1.9em;border-radius:50%;background:#00000026;font-weight:800}
+.tile .txt{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.2}
+.tile.dim{opacity:.28}
+.tile.right{box-shadow:0 0 0 5px #fff inset}
+.tile .mark{font-size:1.3em}

@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#eb0a1e">
+<title>แฟนพันธุ์ทน Quiz · เข้าร่วม</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="quiz.css">
+<style>
+/* Phone: one screen at a time, thumb-sized answer buttons. */
+body{min-height:100dvh;display:flex;flex-direction:column}
+.band{padding-top:max(12px,env(safe-area-inset-top))}
+.band{gap:10px}
+.band .logo{height:20px}
+.band .title{font-size:15px;white-space:nowrap}
+.band .pill{max-width:38vw;overflow:hidden;text-overflow:ellipsis}
+.view{flex:1;display:flex;flex-direction:column;gap:16px;padding:20px max(16px,env(safe-area-inset-left)) max(20px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-right))}
+.center{flex:1;display:grid;place-content:center;justify-items:center;text-align:center;gap:12px}
+h1{margin:0;font-size:32px;line-height:1.1}
+h1 span{color:var(--lime)}
+.muted{color:var(--muted);margin:0}
+.big{font-size:56px;font-weight:800;line-height:1}
+label{display:grid;gap:6px;font-weight:600;text-align:left;width:min(100%,360px)}
+input{font:inherit;font-size:20px;padding:14px 16px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--text);width:100%}
+input:focus{border-color:var(--lime);outline:none}
+.btn{width:min(100%,360px);padding:16px;font-size:20px}
+.err{color:var(--bad);min-height:1.4em;margin:0}
+.qtop{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-weight:600}
+.qtop b{color:var(--text);font-size:22px;font-variant-numeric:tabular-nums}
+.answers{flex:1;display:grid;grid-template-rows:repeat(4,1fr);gap:12px;min-height:0}
+.answers .tile{font-size:22px;min-height:64px}
+.answers .tile:active{transform:scale(.98)}
+.answers.pics{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.answers.pics .tile{justify-content:center;font-size:44px}
+.answers .tile.chosen{box-shadow:0 0 0 5px #fff inset}
+.answers.locked .tile:not(.chosen){opacity:.3}
+.result{width:120px;height:120px;border-radius:50%;display:grid;place-items:center;font-size:64px;font-weight:800}
+.result.ok{background:var(--good);color:#0b2a17}
+.result.no{background:var(--bad);color:#3a0008}
+.result.none{background:var(--panel-2);color:var(--muted)}
+.score-card{background:var(--panel);border-radius:16px;padding:16px 22px;display:grid;gap:4px;width:min(100%,360px)}
+.score-card .row{display:flex;justify-content:space-between;font-size:18px}
+.score-card b{font-size:22px}
+.status{font-size:13px;color:var(--muted);text-align:center}
+</style>
+</head>
+<body>
+<div class="band">
+  <img class="logo" src="img/toyota-logo.png" alt="Toyota">
+  <span class="title">แฟนพันธุ์ทน QUIZ</span>
+  <span class="grow"></span>
+  <span class="pill" id="who" hidden></span>
+</div>
+<div class="view" id="view"></div>
+<p class="status" id="status"></p>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="net.js"></script>
+<script>
+(function () {
+  "use strict";
+  var U = window.QuizUtil, L = U.letters, esc = U.esc;
+  var $ = function (id) { return document.getElementById(id); };
+  var view = $("view");
+  var room = (new URLSearchParams(location.search).get("room") || "").replace(/\D/g, "").slice(0, 4);
+  var me = null, net = null, st = null, chosen = {}, endsAt = 0, joined = false;
+
+  function setStatus(s) {
+    $("status").textContent = { online: "เชื่อมต่อแล้ว", local: "โหมดทดสอบ (เครื่องเดียว)", offline: "หลุดการเชื่อมต่อ กำลังลองใหม่…", connecting: "กำลังเชื่อมต่อ…" }[s] || "";
+    if (s === "online" || s === "local") { if (me) net.send("join", me); net.send("hello", {}); }
+  }
+
+  // ---------- step 1: room code ----------
+  function askRoom(msg) {
+    view.innerHTML =
+      '<div class="center"><h1>แฟนพันธุ์ทน <span>QUIZ</span></h1><p class="muted">ใส่รหัสห้อง 4 หลักที่อยู่บนจอใหญ่</p>' +
+      '<label for="roomIn">รหัสห้อง<input id="roomIn" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="เช่น 4821"></label>' +
+      '<p class="err">' + esc(msg || "") + '</p><button class="btn primary" id="go">ต่อไป</button></div>';
+    var go = function () {
+      var v = $("roomIn").value.replace(/\D/g, "");
+      if (v.length !== 4) { askRoom("รหัสห้องต้องเป็นตัวเลข 4 หลัก"); return; }
+      room = v; history.replaceState(null, "", "?room=" + room); start();
+    };
+    $("go").onclick = go;
+    $("roomIn").onkeydown = function (e) { if (e.key === "Enter") go(); };
+  }
+
+  // ---------- step 2: name ----------
+  function askName(msg) {
+    view.innerHTML =
+      '<div class="center"><h1>เข้าร่วมห้อง <span>' + room + '</span></h1><p class="muted">ชื่อนี้จะขึ้นบนจอใหญ่</p>' +
+      '<label for="nameIn">ชื่อเล่นของคุณ<input id="nameIn" maxlength="20" autocomplete="nickname" placeholder="เช่น ปีศาจแดงใจทน"></label>' +
+      '<p class="err">' + esc(msg || "") + '</p><button class="btn primary" id="go">เข้าร่วม</button></div>';
+    var go = function () {
+      var v = $("nameIn").value.trim();
+      if (!v) { askName("ใส่ชื่อก่อนนะ"); return; }
+      me = { pid: me ? me.pid : "p" + Math.random().toString(36).slice(2, 10), name: v.slice(0, 20) };
+      U.store.set("wp-quiz-me-" + room, me);
+      $("who").hidden = false; $("who").textContent = me.name;
+      net.send("join", me);
+      view.innerHTML = '<div class="center"><p class="muted">กำลังเข้าร่วม…</p></div>';
+      setTimeout(function () { if (!joined) net.send("join", me); }, 2500);
+    };
+    $("go").onclick = go;
+    $("nameIn").onkeydown = function (e) { if (e.key === "Enter") go(); };
+    $("nameIn").focus();
+  }
+
+  // ---------- game screens (driven by the big screen) ----------
+  function onEvent(ev, p) {
+    if (ev !== "state" || !p || p.room !== room) return;
+    st = p;
+    if (!me) return;
+    joined = (p.pids || []).indexOf(me.pid) !== -1;
+    if (!joined) { net.send("join", me); return; }
+    if (p.phase === "question") endsAt = performance.now() + (p.remain || 0);
+    render();
+  }
+  var lastKey = "";
+  function render() {
+    var key = st.phase + ":" + st.qi + ":" + (st.got || []).indexOf(me.pid);
+    if (st.phase === "question" && key === lastKey) return;   // keep buttons stable between heartbeats
+    lastKey = key;
+    var res = st.res && st.res[me.pid];
+    if (st.phase === "lobby") {
+      view.innerHTML = '<div class="center"><div class="big">✓</div><h1>เข้าห้องแล้ว!</h1><p class="muted">ดูชื่อตัวเองบนจอใหญ่ แล้วรอพิธีกรเริ่มเกม</p></div>';
+    } else if (st.phase === "question") {
+      var mine = chosen[st.qi];
+      var sent = mine !== undefined || (st.got || []).indexOf(me.pid) !== -1;
+      var pics = !st.opts;
+      view.innerHTML =
+        '<div class="qtop"><span>คำถาม ' + (st.qi + 1) + "/" + st.total + '</span><b id="clock"></b></div>' +
+        (pics ? '<p class="muted">ดูภาพบนจอใหญ่ แล้วเลือกตัวอักษร</p>' : "") +
+        '<div class="answers' + (pics ? " pics" : "") + (sent ? " locked" : "") + '">' +
+        L.map(function (l, i) {
+          return '<button class="tile' + (mine === i ? " chosen" : "") + '" data-i="' + i + '"' + (sent ? " disabled" : "") + '><span class="let">' + l + "</span>" +
+                 (pics ? "" : '<span class="txt">' + esc(st.opts[i]) + "</span>") + "</button>";
+        }).join("") + "</div>" +
+        (sent ? '<p class="muted" style="text-align:center">ส่งคำตอบแล้ว รอเฉลย…</p>' : "");
+      view.querySelectorAll(".tile").forEach(function (b) {
+        b.onclick = function () {
+          var i = Number(b.dataset.i);
+          if (chosen[st.qi] !== undefined) return;
+          chosen[st.qi] = i;
+          net.send("answer", { pid: me.pid, qi: st.qi, c: i });
+          lastKey = ""; render();
+        };
+      });
+      tickClock();
+    } else if (st.phase === "reveal" || st.phase === "board") {
+      var ok = res && res[3] === st.correct, none = !res || res[3] === -1;
+      view.innerHTML = '<div class="center">' +
+        '<div class="result ' + (none ? "none" : ok ? "ok" : "no") + '">' + (none ? "–" : ok ? "✓" : "✕") + "</div>" +
+        "<h1>" + (none ? "ไม่ทันตอบ" : ok ? "ถูกต้อง!" : "ยังไม่ใช่") + "</h1>" +
+        '<p class="muted">คำตอบที่ถูก: ' + L[st.correct] + "</p>" +
+        '<div class="score-card"><div class="row"><span>ข้อนี้</span><b>+' + (res ? res[1] : 0) + "</b></div>" +
+        '<div class="row"><span>คะแนนรวม</span><b>' + (res ? res[0] : 0) + "</b></div>" +
+        '<div class="row"><span>อันดับ</span><b>' + (res ? res[2] : "-") + " / " + st.n + "</b></div></div></div>";
+    } else if (st.phase === "final") {
+      view.innerHTML = '<div class="center"><p class="muted">จบเกมแล้ว</p><div class="big">อันดับ ' + (res ? res[2] : "-") + "</div>" +
+        '<h1>' + (res ? res[0] : 0) + " คะแนน</h1><p class=\"muted\">จาก " + st.n + " คน · ขอบคุณที่ร่วมสนุก!</p></div>";
+    }
+  }
+  function tickClock() {
+    var c = $("clock");
+    if (!c || !st || st.phase !== "question") return;
+    c.textContent = Math.max(0, Math.ceil((endsAt - performance.now()) / 1000)) + " วิ";
+    requestAnimationFrame(function () { setTimeout(tickClock, 250); });
+  }
+
+  function start() {
+    me = U.store.get("wp-quiz-me-" + room);
+    net = window.QuizNet(room, onEvent, setStatus);
+    if (me) { $("who").hidden = false; $("who").textContent = me.name; view.innerHTML = '<div class="center"><p class="muted">กำลังกลับเข้าห้อง…</p></div>'; }
+    else askName();
+  }
+  if (room.length === 4) start(); else askRoom();
+})();
+</script>
+</body>
+</html>
