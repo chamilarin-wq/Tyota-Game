@@ -42,6 +42,9 @@ body{display:grid;place-items:center;overflow:hidden;background:#08080a}
 .qtext{flex:1;font-size:4.6cqh;font-weight:700;line-height:1.25;margin:0}
 .timer{flex:none;width:12cqh;height:12cqh;border-radius:50%;display:grid;place-items:center;font-size:5.4cqh;font-weight:800;background:conic-gradient(var(--lime) calc(var(--p,1)*360deg),var(--panel-2) 0)}
 .timer span{display:grid;place-items:center;width:9.6cqh;height:9.6cqh;border-radius:50%;background:var(--ink)}
+.timer.hurry span{color:#fff;background:#d4111d;animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.08)}}
+@media (prefers-reduced-motion:reduce){.timer.hurry span{animation:none}}
 .timer.done{background:var(--panel-2);color:var(--muted)}
 .qbody{flex:1;min-height:0;display:flex;gap:2.4cqw;align-items:stretch}
 .media{flex:1;min-width:0;display:flex;flex-direction:column;gap:1.4cqh;align-items:center;justify-content:center}
@@ -103,18 +106,19 @@ a.btn{text-decoration:none;display:inline-block}
   <div class="foot">
     <a class="btn ghost" id="homeBtn" href="../">← หน้าหลักเว็บ</a>
     <button class="btn ghost" id="fullBtn" type="button">เต็มจอ</button>
-    <button class="btn ghost" id="resetBtn" type="button">ออกไปหน้าห้อง / เริ่มใหม่</button>
+    <button class="btn ghost" id="musicBtn" type="button">เพลง: เปิด</button>
+    <button class="btn ghost" id="resetBtn" type="button">ปิดห้อง / เริ่มใหม่</button>
     <span class="hint" id="hint">Space / Enter = ไปขั้นต่อไป</span>
     <span class="grow"></span>
     <button class="btn primary" id="nextBtn" type="button">เริ่มเกม</button>
   </div>
   <div class="confirm" id="confirm" hidden>
     <div class="confirm-box" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
-      <h2 id="confirmTitle">ออกจากเกมนี้?</h2>
-      <p>คะแนนของเกมนี้จะถูกล้าง แล้วกลับไปหน้าห้องเพื่อเริ่มเกมใหม่ ผู้เล่นยังอยู่ในห้องเดิม ไม่ต้องสแกนใหม่</p>
+      <h2 id="confirmTitle">ปิดห้องนี้?</h2>
+      <p>ผู้เล่นทุกคนจะถูกออกจากห้อง คะแนนทั้งหมดจะถูกล้าง แล้วจอจะเปิดห้องใหม่พร้อมรหัสและ QR ใหม่ ผู้เล่นต้องสแกนเข้าห้องใหม่</p>
       <div class="confirm-actions">
         <button class="btn" id="cancelReset" type="button">ยกเลิก เล่นต่อ</button>
-        <button class="btn primary" id="confirmReset" type="button">ล้างคะแนน กลับหน้าห้อง</button>
+        <button class="btn primary" id="confirmReset" type="button">ปิดห้อง เปิดห้องใหม่</button>
       </div>
     </div>
   </div>
@@ -124,6 +128,7 @@ a.btn{text-decoration:none;display:inline-block}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="config.js"></script>
 <script src="net.js"></script>
+<script src="audio.js"></script>
 <script src="questions.js"></script>
 <script>
 (function () {
@@ -194,9 +199,21 @@ a.btn{text-decoration:none;display:inline-block}
     net.send("state", msg);
   }
 
+  // ---------- sound ----------
+  var A = window.QuizAudio, lastTick = 0;
+  var musicOn = U.store.get("wp-quiz-music") !== false;
+  function syncMusic() {
+    A.music(musicOn);
+    $("musicBtn").textContent = musicOn ? "เพลง: เปิด" : "เพลง: ปิด";
+  }
+  // browsers allow sound only after the first click or key press on the page
+  ["pointerdown", "keydown"].forEach(function (ev) {
+    document.addEventListener(ev, function () { A.unlock(); if (musicOn && !A.isPlaying()) syncMusic(); }, { once: true });
+  });
+
   // ---------- game flow ----------
-  var tick = null;
   function startQuestion(i) {
+    lastTick = 0; A.duck(false);
     S.qi = i; S.phase = "question"; S.answers = {};
     S.qStart = Date.now(); S.deadline = S.qStart + LIMIT;
     save(); render(); broadcast();
@@ -209,6 +226,7 @@ a.btn{text-decoration:none;display:inline-block}
       if (a && a.c === q.correct) pts = Math.round(500 + 500 * (1 - Math.min(a.ms, LIMIT) / LIMIT));
       S.players[pid].score += pts; S.players[pid].last = pts;
     });
+    A.duck(false); A.reveal();
     S.phase = "reveal"; save(); render(); broadcast();
   }
   function next() {
@@ -227,8 +245,14 @@ a.btn{text-decoration:none;display:inline-block}
       if (t) {
         t.style.setProperty("--p", Math.max(0, left / LIMIT));
         t.querySelector("span").textContent = Math.max(0, Math.ceil(left / 1000));
+        t.classList.toggle("hurry", left <= 5000);
       }
-      if (left <= 0) reveal();
+      var secs = Math.ceil(left / 1000);
+      if (secs >= 1 && secs <= 5 && secs !== lastTick) {   // 5-second countdown beeps
+        if (lastTick === 0) A.duck(true);
+        lastTick = secs; A.tick(secs);
+      }
+      if (left <= 0) { A.timeUp(); reveal(); }
     }
   }, 200);
   setInterval(broadcast, 2000);   // keeps late or reconnecting phones in step
@@ -324,21 +348,28 @@ a.btn{text-decoration:none;display:inline-block}
     if (e.target.closest && e.target.closest("button,input")) return;
     if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") { e.preventDefault(); next(); }
   });
-  // Leave the current game: confirm in the page, then back to the lobby with scores cleared.
-  // Joined players stay in the room, so nobody has to scan again.
+  // Close the room: every connected phone is sent out, scores are cleared,
+  // and the big screen opens a brand-new room (new code and QR) for the next game.
   var confirmBox = $("confirm");
-  function openConfirm() {
-    if (S.phase === "lobby") return;            // nothing to leave
-    confirmBox.hidden = false; $("cancelReset").focus();
-  }
+  function openConfirm() { confirmBox.hidden = false; $("cancelReset").focus(); }
   function closeConfirm() { confirmBox.hidden = true; }
   $("resetBtn").addEventListener("click", openConfirm);
   $("cancelReset").addEventListener("click", closeConfirm);
   $("confirmReset").addEventListener("click", function () {
-    var keep = S.players, room = S.room;
-    S = fresh(); S.room = room;
-    Object.keys(keep).forEach(function (pid) { S.players[pid] = { name: keep[pid].name, score: 0, last: 0, rank: 0 }; });
-    save(); closeConfirm(); render(); broadcast();
+    var oldRoom = S.room, oldNet = net;
+    if (oldNet) {
+      var bye = { phase: "closed", room: oldRoom };
+      oldNet.send("state", bye);
+      setTimeout(function () { oldNet.send("state", bye); }, 600);   // second copy for slow phones
+      setTimeout(function () { oldNet.close(); }, 1500);
+    }
+    S = fresh();
+    while (S.room === oldRoom) S.room = fresh().room;
+    lastTick = 0; A.duck(false);
+    save(); closeConfirm(); connect(); render();
+  });
+  $("musicBtn").addEventListener("click", function () {
+    A.unlock(); musicOn = !musicOn; U.store.set("wp-quiz-music", musicOn); syncMusic();
   });
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") { if (confirmBox.hidden) openConfirm(); else closeConfirm(); }
@@ -349,7 +380,7 @@ a.btn{text-decoration:none;display:inline-block}
     else if (d.documentElement.requestFullscreen) d.documentElement.requestFullscreen().catch(function () {});
   });
 
-  connect(); render();
+  connect(); render(); syncMusic();
 })();
 </script>
 </body>

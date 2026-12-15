@@ -24,13 +24,18 @@ window.QuizNet = function (room, onEvent, onStatus) {
     return {
       mode: "online",
       send: function (ev, p) { return ch.send({ type: "broadcast", event: ev, payload: p }); },
+      close: function () { onEvent = function () {}; onStatus = null; try { sb.removeChannel(ch); } catch (e) {} },
     };
   }
 
   var bc = new BroadcastChannel(name);
   bc.onmessage = function (e) { onEvent(e.data.ev, e.data.p); };
   setTimeout(function () { status("local"); }, 0);
-  return { mode: "local", send: function (ev, p) { bc.postMessage({ ev: ev, p: p }); } };
+  return {
+    mode: "local",
+    send: function (ev, p) { bc.postMessage({ ev: ev, p: p }); },
+    close: function () { onEvent = function () {}; onStatus = null; bc.close(); },
+  };
 };
 
 window.QuizUtil = {

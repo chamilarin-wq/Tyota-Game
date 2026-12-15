@@ -104,7 +104,7 @@ input:focus{border-color:var(--lime);outline:none}
       $("who").hidden = false; $("who").textContent = me.name;
       net.send("join", me);
       view.innerHTML = '<div class="center"><p class="muted">กำลังเข้าร่วม…</p></div>';
-      setTimeout(function () { if (!joined) net.send("join", me); }, 2500);
+      setTimeout(function () { if (!joined && net && me) net.send("join", me); }, 2500);
     };
     $("go").onclick = go;
     $("nameIn").onkeydown = function (e) { if (e.key === "Enter") go(); };
@@ -114,6 +114,7 @@ input:focus{border-color:var(--lime);outline:none}
   // ---------- game screens (driven by the big screen) ----------
   function onEvent(ev, p) {
     if (ev !== "state" || !p || p.room !== room) return;
+    if (p.phase === "closed") { leaveRoom("ห้องนี้ปิดแล้ว สแกน QR ใหม่บนจอใหญ่ หรือใส่รหัสห้องใหม่"); return; }
     st = p;
     if (!me) return;
     joined = (p.pids || []).indexOf(me.pid) !== -1;
@@ -173,11 +174,24 @@ input:focus{border-color:var(--lime);outline:none}
     requestAnimationFrame(function () { setTimeout(tickClock, 250); });
   }
 
+  // The big screen closed the room (or it no longer exists): forget it and go back to the room-code screen.
+  function leaveRoom(msg) {
+    if (net) { net.close(); net = null; }
+    U.store.del("wp-quiz-me-" + room);
+    me = null; st = null; chosen = {}; joined = false; lastKey = ""; room = "";
+    $("who").hidden = true;
+    history.replaceState(null, "", location.pathname);
+    askRoom(msg);
+  }
   function start() {
     me = U.store.get("wp-quiz-me-" + room);
     net = window.QuizNet(room, onEvent, setStatus);
     if (me) { $("who").hidden = false; $("who").textContent = me.name; view.innerHTML = '<div class="center"><p class="muted">กำลังกลับเข้าห้อง…</p></div>'; }
     else askName();
+    var startedRoom = room;
+    setTimeout(function () {             // no big screen answered for this room code
+      if (room === startedRoom && !st) leaveRoom("ไม่พบห้อง " + startedRoom + " ตรวจรหัสบนจอใหญ่อีกครั้ง");
+    }, 12000);
   }
   if (room.length === 4) start(); else askRoom();
 })();
