@@ -30,8 +30,9 @@ input:focus{border-color:var(--lime);outline:none}
 .err{color:var(--bad);min-height:1.4em;margin:0}
 .qtop{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-weight:600}
 .qtop b{color:var(--text);font-size:22px;font-variant-numeric:tabular-nums}
+.qtext{margin:0;font-size:21px;line-height:1.35;font-weight:700;background:#ffffffeb;color:#1b1a19;border-radius:14px;padding:14px 16px;box-shadow:0 0 0 3px #fff,0 6px 14px #0000004d;overflow-wrap:anywhere}
 .answers{flex:1;display:grid;grid-template-rows:repeat(4,1fr);gap:12px;min-height:0}
-.answers .tile{font-size:22px;min-height:64px}
+.answers .tile{font-size:20px;min-height:58px}
 .answers .tile:active{transform:scale(.98)}
 .answers.pics{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
 .answers.pics .tile{justify-content:center;font-size:44px}
@@ -116,14 +117,24 @@ input:focus{border-color:var(--lime);outline:none}
     if (ev !== "state" || !p || p.room !== room) return;
     if (p.phase === "closed") { leaveRoom("ห้องนี้ปิดแล้ว สแกน QR ใหม่บนจอใหญ่ หรือใส่รหัสห้องใหม่"); return; }
     st = p;
+    var isIn = me && (p.pids || []).indexOf(me.pid) !== -1;
+    if (!isIn && p.phase !== "lobby") { showLocked(); return; }   // game already started: no new players
     if (!me) return;
-    joined = (p.pids || []).indexOf(me.pid) !== -1;
+    joined = isIn;
     if (!joined) { net.send("join", me); return; }
     if (p.phase === "question") endsAt = performance.now() + (p.remain || 0);
     render();
   }
+  function showLocked() {
+    if (me) { U.store.del("wp-quiz-me-" + room); me = null; $("who").hidden = true; }
+    if (view.dataset.locked === room) return;
+    view.dataset.locked = room;
+    view.innerHTML = '<div class="center"><div class="big">🔒</div><h1>เกมเริ่มไปแล้ว</h1>' +
+      '<p class="muted">ห้องนี้ปิดรับผู้เล่นเพิ่มแล้ว รอเข้าร่วมรอบถัดไปเมื่อพิธีกรเปิดห้องใหม่</p></div>';
+  }
   var lastKey = "";
   function render() {
+    view.dataset.locked = "";
     var key = st.phase + ":" + st.qi + ":" + (st.got || []).indexOf(me.pid);
     if (st.phase === "question" && key === lastKey) return;   // keep buttons stable between heartbeats
     lastKey = key;
@@ -136,6 +147,7 @@ input:focus{border-color:var(--lime);outline:none}
       var pics = !st.opts;
       view.innerHTML =
         '<div class="qtop"><span>คำถาม ' + (st.qi + 1) + "/" + st.total + '</span><b id="clock"></b></div>' +
+        (st.qtext ? '<h2 class="qtext">' + esc(st.qtext) + "</h2>" : "") +
         (pics ? '<p class="muted">ดูภาพบนจอใหญ่ แล้วเลือกตัวอักษร</p>' : "") +
         '<div class="answers' + (pics ? " pics" : "") + (sent ? " locked" : "") + '">' +
         L.map(function (l, i) {

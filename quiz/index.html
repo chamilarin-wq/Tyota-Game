@@ -179,6 +179,7 @@ a.btn{text-decoration:none;display:inline-block}
     if (!p) return;
     if (ev === "join" && p.pid) {
       var name = String(p.name || "").trim().slice(0, 20) || "ผู้เล่น";
+      if (!S.players[p.pid] && S.phase !== "lobby") { broadcast(); return; }   // game started: room is locked to newcomers
       if (!S.players[p.pid]) S.players[p.pid] = { name: name, score: 0, last: 0, rank: 0 };
       else S.players[p.pid].name = name;
       save(); broadcast(); if (S.phase === "lobby") render(); updatePills();
@@ -203,6 +204,7 @@ a.btn{text-decoration:none;display:inline-block}
     var msg = { phase: S.phase, qi: S.qi, total: Q.questions.length, room: S.room, n: Object.keys(S.players).length,
                 pids: Object.keys(S.players) };
     if (q && (S.phase === "question" || S.phase === "reveal")) {
+      msg.qtext = q.q;
       msg.opts = q.optionImg ? null : q.options;
       msg.remain = S.phase === "question" ? Math.max(0, S.deadline - Date.now()) : 0;
       msg.got = Object.keys(S.answers);
@@ -253,7 +255,11 @@ a.btn{text-decoration:none;display:inline-block}
   function next() {
     if (S.phase === "lobby") startQuestion(0);
     else if (S.phase === "question") reveal();
-    else if (S.phase === "reveal") { S.phase = "board"; save(); render(); broadcast(); }
+    else if (S.phase === "reveal") {
+      if (S.qi + 1 >= Q.questions.length) { S.phase = "final"; S.finalAt = Date.now(); }   // last question: straight to the podium
+      else S.phase = "board";
+      save(); render(); broadcast();
+    }
     else if (S.phase === "board") {
       if (S.qi + 1 < Q.questions.length) startQuestion(S.qi + 1);
       else { S.phase = "final"; S.finalAt = Date.now(); save(); render(); broadcast(); }
@@ -422,7 +428,7 @@ a.btn{text-decoration:none;display:inline-block}
           ? '<div class="tiles pics">' + tilesHtml(q, showRes) + "</div>" + note
           : '<div class="qbody"><div class="media">' + media + "</div>" + answered + "</div>" + note +
             '<div class="tiles">' + tilesHtml(q, showRes) + "</div>");
-      nextBtn.textContent = showRes ? "ดูตารางคะแนน →" : "เฉลยเลย";
+      nextBtn.textContent = !showRes ? "เฉลยเลย" : S.qi + 1 < n ? "ดูตารางคะแนน →" : "ประกาศผล →";
     } else if (S.phase === "board") {
       var now = ranks(), top = now.slice(0, 5);
       // ranking before this question, so rows can slide from their old place to the new one
