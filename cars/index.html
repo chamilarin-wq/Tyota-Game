@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>รถพันธุ์ทน Quiz · จอหลัก</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="quiz.css">
+<style>
+/* Big screen: a 16:9 stage, letterboxed on other screen shapes. */
+body{display:grid;place-items:center;overflow:hidden;background:#08080a}
+.stage{width:min(100vw,calc(100dvh * 16 / 9));height:min(100dvh,calc(100vw * 9 / 16));display:flex;flex-direction:column;background:var(--ink);container-type:size;overflow:hidden}
+.main{flex:1;min-height:0;padding:3cqh 3cqw;display:flex;flex-direction:column;gap:2.4cqh}
+.foot{display:flex;align-items:center;gap:12px;padding:0 3cqw 2.4cqh}
+.foot .grow{flex:1}
+.foot .hint{color:var(--muted);font-size:1.6cqh}
+.btn{font-size:2.2cqh;padding:1.4cqh 2.4cqw}
+
+/* lobby */
+.lobby{flex:1;min-height:0;display:grid;grid-template-columns:1.3fr 1fr;gap:4cqw;align-items:center}
+.lobby h1{font-size:9cqh;line-height:1;margin:0 0 1.5cqh;font-weight:800}
+.lobby h1 span{color:var(--lime)}
+.lobby .sub{font-size:3cqh;color:var(--muted);margin:0 0 4cqh}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:1.6cqh;font-size:2.6cqh}
+.steps b{display:inline-grid;place-items:center;width:4.4cqh;height:4.4cqh;border-radius:50%;background:var(--red);margin-right:1.2cqw;font-weight:700}
+.join{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:3cqh;display:grid;justify-items:center;gap:1.6cqh;text-align:center}
+.qr{background:#fff;padding:1.6cqh;border-radius:14px;width:34cqh;height:34cqh;display:grid;place-items:center}
+.qr img,.qr canvas{width:100%!important;height:100%!important;image-rendering:pixelated}
+.join .url{font-size:2cqh;color:var(--muted);word-break:break-all}
+.join .code{font-size:2.4cqh}
+.join .code b{display:block;font-size:8cqh;letter-spacing:.12em;color:var(--lime);line-height:1.05}
+.players{display:flex;flex-wrap:wrap;gap:.9cqh;max-height:14cqh;overflow:hidden;align-content:flex-start}
+.chip{background:var(--panel-2);border-radius:99px;padding:.6cqh 1.4cqw;font-size:2cqh}
+.count-line{font-size:2.4cqh;color:var(--muted)}
+.count-line b{color:var(--text);font-size:3.4cqh}
+
+/* question */
+.qhead{display:flex;align-items:center;gap:2cqw}
+.qno{font-size:2.6cqh;color:var(--muted);font-weight:600}
+.qtext{flex:1;font-size:4.6cqh;font-weight:700;line-height:1.25;margin:0}
+.timer{flex:none;width:12cqh;height:12cqh;border-radius:50%;display:grid;place-items:center;font-size:5.4cqh;font-weight:800;background:conic-gradient(var(--lime) calc(var(--p,1)*360deg),var(--panel-2) 0)}
+.timer span{display:grid;place-items:center;width:9.6cqh;height:9.6cqh;border-radius:50%;background:var(--ink)}
+.timer.hurry span{color:#fff;background:#d4111d;animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.08)}}
+/* car quiz: the two models as sticker-style elements */
+.cars{display:flex;gap:1.6cqw;margin-top:3.5cqh}
+.cars img{height:15cqh;width:auto;max-width:48%;object-fit:cover;border-radius:10px;box-shadow:0 0 0 .5cqh #fff,0 1cqh 2cqh #0004;transform:rotate(-1.5deg)}
+.cars img+img{transform:rotate(1.5deg)}
+.podium-cars{justify-content:center;margin-top:1.4cqh}.podium-cars img{height:11cqh}
+.final .podium{flex:1}
+.reveal-note .qnote{color:var(--kv-red,#d4111d);margin-left:.6em}
+/* question layouts: big picture + stacked choices, or full-size choices when there is no picture */
+.answered.mini{width:auto;min-width:11cqh;font-size:1.8cqh;line-height:1.15}
+.answered.mini b{font-size:5cqh}
+.qgrid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:2.4cqw}
+.qgrid .media{min-height:0;min-width:0;display:flex;flex-direction:column;gap:1.4cqh;justify-content:center;align-items:stretch}
+.qgrid .media img{width:100%;min-height:0;flex:1 1 auto;object-fit:contain;border-radius:14px}
+.qgrid .media img+img{flex:0 0 auto;max-height:10cqh}
+.tiles.col{height:auto;min-height:0;grid-template-columns:1fr;grid-template-rows:repeat(4,1fr);gap:1.6cqh}
+.tiles.col .tile{font-size:3.8cqh}
+.tiles.big{flex:1;height:auto;min-height:0;gap:2.4cqh}
+.tiles.big .tile{font-size:6.4cqh;padding:3cqh 2.6cqw}
+.tiles.big .tile .let{width:1.6em;height:1.6em}
+/* leaderboard: rows slide from their old rank to the new one */
+.row{position:relative}
+.row.go{transition:transform .9s cubic-bezier(.2,.85,.25,1),opacity .6s}
+.row .mv{margin-left:1.2cqw;font-size:.55em;font-weight:700;padding:.15em .6em;border-radius:99px;vertical-align:middle}
+.mv.up{background:#13803f;color:#fff} .mv.down{background:#8f0711;color:#fff}
+.row.climbed.go{animation:climb 1.4s .9s 1}
+@keyframes climb{35%{box-shadow:0 0 0 .5cqh #13803f}}
+/* podium: steps rise one by one, names unblur */
+.board.final{position:relative}
+.podium{overflow:hidden;padding-top:2cqh}
+.pod{transform:translateY(105%);opacity:0;transition:transform 1s cubic-bezier(.2,.9,.3,1.15),opacity .5s}
+.pod.up{transform:none;opacity:1}
+.pod .nm{transition:filter .7s,opacity .7s}
+.pod .nm.masked{filter:blur(1.6cqh);opacity:.55}
+.pod .sc{opacity:0;transition:opacity .5s .3s}
+.pod.named .sc{opacity:1}
+.pod.p1.named{animation:winner 1.2s ease-out 1}
+@keyframes winner{40%{transform:scale(1.05)}}
+.confetti{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.row.go,.pod,.pod .nm,.pod .sc{transition:none}.pod.p1.named,.row.climbed.go{animation:none}}
+@media (prefers-reduced-motion:reduce){.timer.hurry span{animation:none}}
+.timer.done{background:var(--panel-2);color:var(--muted)}
+.qbody{flex:1;min-height:0;display:flex;gap:2.4cqw;align-items:stretch}
+.media{flex:1;min-width:0;display:flex;flex-direction:column;gap:1.4cqh;align-items:center;justify-content:center}
+.media img{max-width:100%;min-height:0;object-fit:contain;border-radius:12px}
+.media img:first-child{flex:1}
+.media img+img{flex:none;max-height:9cqh}
+.answered{flex:none;width:16cqh;display:grid;align-content:center;justify-items:center;text-align:center;color:var(--muted);font-size:2.2cqh}
+.answered b{font-size:9cqh;color:var(--text);line-height:1}
+.tiles{flex:none;height:34cqh;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:1.6cqh}
+.tiles .tile{font-size:4cqh}
+.tiles.pics{height:auto;flex:1;min-height:0;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
+.tiles.pics .tile{flex-direction:column;justify-content:flex-start;padding:1.2cqh;min-height:0;height:100%}
+.tiles.pics .tile img{width:100%;flex:1;min-height:0;object-fit:cover;border-radius:10px}
+.tile .cnt{flex:none;font-size:.8em;background:#00000022;border-radius:99px;padding:.15em .7em}
+.reveal-note{font-size:2.2cqh;color:var(--muted)}
+.reveal-note a{color:var(--lime)}
+
+/* leaderboard / final */
+.board{flex:1;min-height:0;display:flex;flex-direction:column;gap:1.4cqh}
+.board h2{margin:0;font-size:5cqh}
+.rows{display:grid;gap:1.2cqh}
+.row{display:grid;grid-template-columns:7cqh 1fr auto auto;gap:2cqw;align-items:center;background:var(--panel);border-radius:14px;padding:1.4cqh 2cqw;font-size:3.4cqh}
+.row .rk{font-weight:800;color:var(--lime)}
+.row .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .dl{color:var(--good);font-size:.75em}
+.row .sc{font-weight:700;font-variant-numeric:tabular-nums}
+.podium{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:2cqw;align-items:end}
+.pod{background:var(--panel);border-radius:18px 18px 0 0;display:grid;justify-items:center;align-content:start;gap:1cqh;padding:2.4cqh 1cqw;text-align:center}
+.pod .place{font-size:7cqh;font-weight:800;line-height:1}
+.pod .nm{font-size:3.6cqh;font-weight:700;overflow-wrap:anywhere}
+.pod .sc{font-size:2.6cqh;color:var(--muted)}
+.pod.p1{height:62cqh;background:linear-gradient(180deg,#3a3a12,var(--panel));border:2px solid var(--lime)}
+.pod.p1 .place{color:var(--lime)}
+.pod.p2{height:48cqh} .pod.p3{height:38cqh}
+.empty{color:var(--muted);font-size:2.6cqh}
+.stage{position:relative}
+a.btn{text-decoration:none;display:inline-block}
+.confirm{position:absolute;inset:0;background:#000000b3;display:grid;place-items:center;z-index:10}
+.confirm-box{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:4cqh 3.5cqw;width:min(90%,60cqw);display:grid;gap:2cqh}
+.confirm-box h2{margin:0;font-size:4.4cqh}
+.confirm-box p{margin:0;font-size:2.4cqh;color:var(--muted);line-height:1.5}
+.confirm-actions{display:flex;justify-content:flex-end;gap:1.2cqw;flex-wrap:wrap}
+.status-dot{display:inline-block;width:1.2cqh;height:1.2cqh;border-radius:50%;background:var(--muted);margin-right:.6cqw;vertical-align:middle}
+.status-dot.online{background:var(--good)} .status-dot.local{background:var(--c)} .status-dot.offline{background:var(--bad)}
+</style>
+<link rel="stylesheet" href="kv.css">
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="band">
+    <img class="logo" src="img/toyota-logo.png" alt="Toyota">
+    <span class="title">รถพันธุ์ทน QUIZ</span>
+    <span class="grow"></span>
+    <span class="pill"><span class="status-dot" id="dot"></span><span id="netText">กำลังเชื่อมต่อ</span></span>
+    <span class="pill">ห้อง <b id="roomPill">----</b></span>
+    <span class="pill">ผู้เล่น <b id="playerPill">0</b></span>
+  </div>
+  <div class="main" id="main"></div>
+  <div class="foot">
+    <a class="btn ghost" id="homeBtn" href="../">← หน้าหลักเว็บ</a>
+    <button class="btn ghost" id="fullBtn" type="button">เต็มจอ</button>
+    <button class="btn ghost" id="musicBtn" type="button">เพลง: เปิด</button>
+    <button class="btn ghost" id="resetBtn" type="button">ปิดห้อง / เริ่มใหม่</button>
+    <span class="hint" id="hint">Space / Enter = ไปขั้นต่อไป</span>
+    <span class="grow"></span>
+    <button class="btn primary" id="nextBtn" type="button">เริ่มเกม</button>
+  </div>
+  <div class="confirm" id="confirm" hidden>
+    <div class="confirm-box" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <h2 id="confirmTitle">ปิดห้องนี้?</h2>
+      <p>ผู้เล่นทุกคนจะถูกออกจากห้อง คะแนนทั้งหมดจะถูกล้าง แล้วจอจะเปิดห้องใหม่พร้อมรหัสและ QR ใหม่ ผู้เล่นต้องสแกนเข้าห้องใหม่</p>
+      <div class="confirm-actions">
+        <button class="btn" id="cancelReset" type="button">ยกเลิก เล่นต่อ</button>
+        <button class="btn primary" id="confirmReset" type="button">ปิดห้อง เปิดห้องใหม่</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="config.js"></script>
+<script src="net.js"></script>
+<script src="audio.js"></script>
+<script src="questions.js"></script>
+<script>
+(function () {
+  "use strict";
+  var Q = window.QUIZ, U = window.QuizUtil, L = U.letters, esc = U.esc;
+  var LIMIT = Q.seconds * 1000, KEY = "wp-car-host";
+  var $ = function (id) { return document.getElementById(id); };
+  var main = $("main"), nextBtn = $("nextBtn");
+
+  // ---------- state (kept in this browser so a refresh does not lose the game) ----------
+  function fresh() {
+    return { room: String(Math.floor(1000 + Math.random() * 9000)), phase: "lobby", qi: -1,
+             players: {}, answers: {}, qStart: 0, deadline: 0 };
+  }
+  var S = U.store.get(KEY) || fresh();
+  var save = function () { U.store.set(KEY, S); };
+
+  // ---------- network ----------
+  var net = null;
+  function connect() {
+    net = window.QuizNet(S.room, onEvent, function (st) {
+      $("dot").className = "status-dot " + st;
+      $("netText").textContent = { online: "ออนไลน์", local: "โหมดทดสอบ (เครื่องเดียว)", offline: "หลุดการเชื่อมต่อ", connecting: "กำลังเชื่อมต่อ" }[st] || st;
+      if (st === "online" || st === "local") broadcast();
+    });
+  }
+  function onEvent(ev, p) {
+    if (!p) return;
+    if (ev === "join" && p.pid) {
+      var name = String(p.name || "").trim().slice(0, 20) || "ผู้เล่น";
+      if (!S.players[p.pid] && S.phase !== "lobby") { broadcast(); return; }   // game started: room is locked to newcomers
+      if (!S.players[p.pid]) S.players[p.pid] = { name: name, score: 0, last: 0, rank: 0 };
+      else S.players[p.pid].name = name;
+      save(); broadcast(); if (S.phase === "lobby") render(); updatePills();
+    } else if (ev === "hello") {
+      broadcast();
+    } else if (ev === "answer" && S.phase === "question" && p.qi === S.qi && S.players[p.pid] && !S.answers[p.pid]) {
+      var c = Number(p.c);
+      if (!(c >= 0 && c <= 3)) return;
+      S.answers[p.pid] = { c: c, ms: Math.max(0, Date.now() - S.qStart) };
+      save(); renderAnswered();
+      if (Object.keys(S.answers).length >= Object.keys(S.players).length) reveal();
+      else broadcast();
+    }
+  }
+  function ranks() {
+    return Object.keys(S.players).map(function (pid) { return [pid, S.players[pid]]; })
+      .sort(function (a, b) { return b[1].score - a[1].score || a[1].name.localeCompare(b[1].name); });
+  }
+  function broadcast() {
+    if (!net) return;
+    var q = Q.questions[S.qi];
+    var msg = { phase: S.phase, qi: S.qi, total: Q.questions.length, room: S.room, n: Object.keys(S.players).length,
+                pids: Object.keys(S.players) };
+    if (q && (S.phase === "question" || S.phase === "reveal")) {
+      msg.qtext = q.q;
+      msg.opts = q.optionImg ? null : q.options;
+      msg.remain = S.phase === "question" ? Math.max(0, S.deadline - Date.now()) : 0;
+      msg.got = Object.keys(S.answers);
+    }
+    if (S.phase === "reveal" || S.phase === "board" || S.phase === "final") {
+      if (q) msg.correct = q.correct;
+      var res = {};
+      ranks().forEach(function (r, i) {
+        var a = S.answers[r[0]];
+        res[r[0]] = [r[1].score, r[1].last, i + 1, a ? a.c : -1];
+      });
+      msg.res = res;
+    }
+    if (S.phase === "final") msg.wait = Math.max(0, (S.finalAt || 0) + 11500 - Date.now());   // phones keep the result hidden until 1st place is revealed
+    net.send("state", msg);
+  }
+
+  // ---------- sound ----------
+  var A = window.QuizAudio, lastTick = 0;
+  var musicOn = U.store.get("wp-car-music") !== false;
+  function syncMusic() {
+    A.music(musicOn);
+    $("musicBtn").textContent = musicOn ? "เพลง: เปิด" : "เพลง: ปิด";
+  }
+  // browsers allow sound only after the first click or key press on the page
+  ["pointerdown", "keydown"].forEach(function (ev) {
+    document.addEventListener(ev, function () { A.unlock(); if (musicOn && !A.isPlaying()) syncMusic(); }, { once: true });
+  });
+
+  // ---------- game flow ----------
+  function startQuestion(i) {
+    lastTick = 0; A.duck(false);
+    S.qi = i; S.phase = "question"; S.answers = {};
+    S.qStart = Date.now(); S.deadline = S.qStart + LIMIT;
+    save(); render(); broadcast();
+  }
+  function reveal() {
+    if (S.phase !== "question") return;
+    var q = Q.questions[S.qi];
+    Object.keys(S.players).forEach(function (pid) {
+      var a = S.answers[pid], pts = 0;
+      if (a && a.c === q.correct) pts = Math.round(500 + 500 * (1 - Math.min(a.ms, LIMIT) / LIMIT));
+      S.players[pid].score += pts; S.players[pid].last = pts;
+    });
+    A.duck(false); A.reveal();
+    S.phase = "reveal"; save(); render(); broadcast();
+  }
+  function next() {
+    if (S.phase === "lobby") startQuestion(0);
+    else if (S.phase === "question") reveal();
+    else if (S.phase === "reveal") {
+      if (S.qi + 1 >= Q.questions.length) { S.phase = "final"; S.finalAt = Date.now(); }   // last question: straight to the podium
+      else S.phase = "board";
+      save(); render(); broadcast();
+    }
+    else if (S.phase === "board") {
+      if (S.qi + 1 < Q.questions.length) startQuestion(S.qi + 1);
+      else { S.phase = "final"; S.finalAt = Date.now(); save(); render(); broadcast(); }
+    }
+  }
+  setInterval(function () {
+    if (S.phase === "question") {
+      var left = S.deadline - Date.now();
+      var t = document.querySelector(".timer");
+      if (t) {
+        t.style.setProperty("--p", Math.max(0, left / LIMIT));
+        t.querySelector("span").textContent = Math.max(0, Math.ceil(left / 1000));
+        t.classList.toggle("hurry", left <= 5000);
+      }
+      var secs = Math.ceil(left / 1000);
+      if (secs >= 1 && secs <= 5 && secs !== lastTick) {   // 5-second countdown beeps
+        if (lastTick === 0) A.duck(true);
+        lastTick = secs; A.tick(secs);
+      }
+      if (left <= 0) { A.timeUp(); reveal(); }
+    }
+  }, 200);
+  setInterval(broadcast, 2000);   // keeps late or reconnecting phones in step
+
+  // ---------- rendering ----------
+  function updatePills() {
+    $("roomPill").textContent = S.room;
+    $("playerPill").textContent = Object.keys(S.players).length;
+  }
+  function playUrl() {
+    return new URL("play.html?room=" + S.room, location.href).href;
+  }
+  function tilesHtml(q, showResult) {
+    var counts = [0, 0, 0, 0];
+    Object.keys(S.answers).forEach(function (pid) { counts[S.answers[pid].c]++; });
+    return q.options.map(function (o, i) {
+      var cls = "tile";
+      if (showResult) cls += i === q.correct ? " right" : " dim";
+      var img = q.optionImg ? '<img src="' + esc(q.optionImg[i]) + '" alt="ตัวเลือก ' + L[i] + '">' : "";
+      var body = q.optionImg ? '<span class="let">' + L[i] + "</span>" + img
+                             : '<span class="let">' + L[i] + '</span><span class="txt">' + esc(o) + "</span>";
+      var extra = showResult ? '<span class="cnt">' + counts[i] + " คน</span>" + (i === q.correct ? '<span class="mark">✓</span>' : "") : "";
+      return '<div class="' + cls + '" data-i="' + i + '">' + body + extra + "</div>";
+    }).join("");
+  }
+  function renderAnswered() {
+    var el = $("answeredN");
+    if (el) el.textContent = Object.keys(S.answers).length;
+  }
+  // ---------- animations ----------
+  var timers = [];
+  var later = function (ms, fn) { timers.push(setTimeout(fn, ms)); };
+  var calm = function () { return window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; };
+  function countUp(el, from, to, ms) {
+    var t0 = performance.now();
+    (function step(t) {
+      var k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = Math.round(from + (to - from) * e);
+      if (k < 1) requestAnimationFrame(step);
+    })(t0);
+  }
+  // Leaderboard: rows start where they were before this question, then slide to their new place.
+  function animateBoard() {
+    var rows = Array.prototype.slice.call(document.querySelectorAll("#rows .row"));
+    if (!rows.length) return;
+    var stepPx = rows.length > 1 ? rows[1].offsetTop - rows[0].offsetTop : rows[0].offsetHeight + 12;
+    var moved = false;
+    rows.forEach(function (row) {
+      var was = Number(row.dataset.was), i = Number(row.dataset.i);
+      var from = Math.min(was, rows.length);                 // came up from below the top 5
+      if (from !== i) moved = true;
+      if (!calm()) {
+        row.style.transform = "translateY(" + (from - i) * stepPx + "px)";
+        if (was >= rows.length) row.style.opacity = "0";
+      }
+    });
+    rows[0].getBoundingClientRect();                         // apply the start positions
+    later(450, function () {
+      if (moved && !calm()) A.whoosh();
+      rows.forEach(function (row) {
+        row.classList.add("go"); row.style.transform = ""; row.style.opacity = "";
+        var sc = row.querySelector(".sc");
+        countUp(sc, Number(sc.dataset.from), Number(sc.dataset.to), calm() ? 1 : 1100);
+      });
+    });
+  }
+  // Podium: 3rd, then 2nd, then 1st — each rises, then the name is revealed. Drumrolls in between, confetti at the end.
+  function runPodium(count) {
+    var fast = calm();
+    function show(place, at, nameAt, drum) {
+      if (drum) later(at - drum * 1000, function () { A.drumroll(drum); });
+      later(at, function () { var p = $("pod" + place); if (p) p.classList.add("up"); });
+      later(nameAt, function () {
+        var p = $("pod" + place); if (!p) return;
+        p.querySelector(".nm").classList.remove("masked"); p.classList.add("named");
+        if (place === 1) { A.fanfare(); $("finalTitle").textContent = "กูรูรถพันธุ์ทนตัวจริง!"; confetti(); }
+        else A.pop();
+      });
+    }
+    A.duck(true);
+    if (fast) { [3, 2, 1].forEach(function (p, k) { show(p, 200 + k * 300, 300 + k * 300, 0); }); return; }
+    show(3, 1800, 2900, 1.6);
+    show(2, 5200, 6300, 1.8);
+    show(1, 9300, 11000, 3.2);
+    later(14000, function () { A.duck(false); });
+  }
+  function confetti() {
+    var cv = $("confetti"); if (!cv || calm()) return;
+    var box = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    cv.width = box.width * dpr; cv.height = box.height * dpr;
+    var c = cv.getContext("2d"); c.scale(dpr, dpr);
+    var colors = ["#d4111d", "#ffffff", "#1b1a19", "#e7dcc2", "#ff4d57"];
+    var bits = [];
+    for (var i = 0; i < 220; i++) bits.push({
+      x: box.width / 2 + (Math.random() - .5) * box.width * .3, y: box.height * .35,
+      vx: (Math.random() - .5) * 14, vy: -Math.random() * 13 - 4, r: Math.random() * 6.3, vr: (Math.random() - .5) * .4,
+      w: 6 + Math.random() * 8, h: 4 + Math.random() * 6, col: colors[i % colors.length],
+    });
+    var t0 = performance.now();
+    (function frame(t) {
+      c.clearRect(0, 0, box.width, box.height);
+      bits.forEach(function (b) {
+        b.vy += .32; b.vx *= .99; b.x += b.vx; b.y += b.vy; b.r += b.vr;
+        c.save(); c.translate(b.x, b.y); c.rotate(b.r); c.fillStyle = b.col; c.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); c.restore();
+      });
+      if (t - t0 < 5000) requestAnimationFrame(frame); else c.clearRect(0, 0, box.width, box.height);
+    })(t0);
+  }
+
+  function render() {
+    timers.forEach(clearTimeout); timers = [];
+    updatePills();
+    var q = Q.questions[S.qi], n = Q.questions.length;
+    if (S.phase === "lobby") {
+      var names = Object.keys(S.players).map(function (pid) { return '<span class="chip">' + esc(S.players[pid].name) + "</span>"; }).join("");
+      main.innerHTML =
+        '<div class="lobby"><div>' +
+          '<h1>' + esc(Q.title) + ' <span>QUIZ</span></h1>' +
+          '<p class="sub">' + esc(Q.subtitle) + " · " + n + " คำถาม</p>" +
+          '<ol class="steps"><li><b>1</b>สแกน QR หรือเปิดลิงก์บนมือถือ</li>' +
+          '<li><b>2</b>ใส่ชื่อแล้วกดเข้าร่วม</li>' +
+          '<li><b>3</b>ตอบให้ถูกและเร็วที่สุด ยิ่งเร็วยิ่งได้คะแนนเยอะ</li></ol>' +
+          '<div class="cars"><img src="img/hilux.jpg" alt="Toyota Hilux Travo Z Edition"><img src="img/lcfj.jpg" alt="Toyota Land Cruiser FJ"></div>' +
+        '</div><div class="join">' +
+          '<div class="qr" id="qr"></div>' +
+          '<div class="code">รหัสห้อง<b>' + S.room + "</b></div>" +
+          '<div class="url">' + esc(playUrl()) + "</div>" +
+          '<div class="count-line">เข้าร่วมแล้ว <b>' + Object.keys(S.players).length + "</b> คน</div>" +
+          '<div class="players">' + (names || '<span class="empty">ยังไม่มีผู้เล่น</span>') + "</div>" +
+        "</div></div>";
+      try { new QRCode($("qr"), { text: playUrl(), width: 512, height: 512, correctLevel: QRCode.CorrectLevel.M }); }
+      catch (e) { $("qr").textContent = "เปิดลิงก์ด้านล่างบนมือถือ"; }
+      nextBtn.textContent = "เริ่มเกม →";
+    } else if (S.phase === "question" || S.phase === "reveal") {
+      var showRes = S.phase === "reveal";
+      var media = (q.img || []).map(function (src) { return '<img src="' + esc(src) + '" alt="">'; }).join("");
+      var answered = '<div class="answered mini"><b id="answeredN">' + Object.keys(S.answers).length + "</b>ตอบแล้ว<br>จาก " + Object.keys(S.players).length + " คน</div>";
+      var hasImg = q.img && q.img.length;
+      var note = "";
+      if (showRes) {
+        var right = Object.keys(S.answers).filter(function (pid) { return S.answers[pid].c === q.correct; }).length;
+        note = '<div class="reveal-note">เฉลย: ' + L[q.correct] + " · " + esc(q.options[q.correct]) + " — ตอบถูก " + right + " คน" + (q.note ? ' <b class="qnote">' + esc(q.note) + "</b>" : "") + "</div>";
+      }
+      main.innerHTML =
+        '<div class="qhead"><span class="qno">คำถาม ' + (S.qi + 1) + "/" + n + '</span><h2 class="qtext">' + esc(q.q) + "</h2>" +
+          answered + (showRes ? '<div class="timer done"><span>✓</span></div>' : '<div class="timer"><span>' + Q.seconds + "</span></div>") + "</div>" +
+        (q.optionImg
+          ? '<div class="tiles pics">' + tilesHtml(q, showRes) + "</div>" + note
+          : hasImg
+            // picture question: big picture on the left, the four choices stacked on the right
+            ? '<div class="qgrid"><div class="media">' + media + '</div><div class="tiles col">' + tilesHtml(q, showRes) + "</div></div>" + note
+            // no picture: the choices take the whole stage
+            : '<div class="tiles big">' + tilesHtml(q, showRes) + "</div>" + note);
+      nextBtn.textContent = !showRes ? "เฉลยเลย" : S.qi + 1 < n ? "ดูตารางคะแนน →" : "ประกาศผล →";
+    } else if (S.phase === "board") {
+      var now = ranks(), top = now.slice(0, 5);
+      // ranking before this question, so rows can slide from their old place to the new one
+      var before = now.slice().sort(function (a, b) {
+        return (b[1].score - b[1].last) - (a[1].score - a[1].last) || a[1].name.localeCompare(b[1].name);
+      }).map(function (r) { return r[0]; });
+      main.innerHTML = '<div class="board"><h2>ตารางคะแนน หลังคำถามที่ ' + (S.qi + 1) + "</h2>" +
+        (top.length ? '<div class="rows" id="rows">' + top.map(function (r, i) {
+          var was = before.indexOf(r[0]), mv = S.qi === 0 ? 0 : was - i;
+          var badge = mv > 0 ? '<span class="mv up">▲ ' + mv + "</span>" : mv < 0 ? '<span class="mv down">▼ ' + (-mv) + "</span>" : "";
+          return '<div class="row' + (mv > 0 ? " climbed" : "") + '" data-was="' + was + '" data-i="' + i + '"><span class="rk">' + (i + 1) + "</span>" +
+                 '<span class="nm">' + esc(r[1].name) + badge + "</span>" +
+                 '<span class="dl">' + (r[1].last ? "+" + r[1].last : "") + "</span>" +
+                 '<span class="sc" data-from="' + (r[1].score - r[1].last) + '" data-to="' + r[1].score + '">' + (r[1].score - r[1].last) + "</span></div>";
+        }).join("") + "</div>" : '<p class="empty">ยังไม่มีผู้เล่น</p>') + "</div>";
+      nextBtn.textContent = S.qi + 1 < n ? "คำถามต่อไป →" : "ประกาศผล →";
+      animateBoard();
+    } else if (S.phase === "final") {
+      var all = ranks();
+      var pod = [1, 0, 2].map(function (i) {
+        var r = all[i];
+        return '<div class="pod p' + (i + 1) + '" id="pod' + (i + 1) + '"><span class="place">' + (i + 1) + "</span>" +
+               '<span class="nm masked">' + (r ? esc(r[1].name) : "—") + "</span>" +
+               '<span class="sc">' + (r ? r[1].score + " คะแนน" : "") + "</span></div>";
+      }).join("");
+      main.innerHTML = '<div class="board final"><h2 id="finalTitle">ใครคือกูรูรถพันธุ์ทนตัวจริง?</h2><div class="podium">' + pod +
+                       '</div><div class="cars podium-cars"><img src="img/hilux.jpg" alt=""><img src="img/lcfj.jpg" alt=""></div><canvas class="confetti" id="confetti"></canvas></div>';
+      nextBtn.textContent = "จบเกม";
+      runPodium(all.length);
+    }
+    nextBtn.disabled = S.phase === "final";
+  }
+
+  // ---------- controls ----------
+  nextBtn.addEventListener("click", next);
+  document.addEventListener("keydown", function (e) {
+    if (e.target.closest && e.target.closest("button,input")) return;
+    if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") { e.preventDefault(); next(); }
+  });
+  // Close the room: every connected phone is sent out, scores are cleared,
+  // and the big screen opens a brand-new room (new code and QR) for the next game.
+  var confirmBox = $("confirm");
+  function openConfirm() { confirmBox.hidden = false; $("cancelReset").focus(); }
+  function closeConfirm() { confirmBox.hidden = true; }
+  $("resetBtn").addEventListener("click", openConfirm);
+  $("cancelReset").addEventListener("click", closeConfirm);
+  $("confirmReset").addEventListener("click", function () {
+    var oldRoom = S.room, oldNet = net;
+    if (oldNet) {
+      var bye = { phase: "closed", room: oldRoom };
+      oldNet.send("state", bye);
+      setTimeout(function () { oldNet.send("state", bye); }, 600);   // second copy for slow phones
+      setTimeout(function () { oldNet.close(); }, 1500);
+    }
+    S = fresh();
+    while (S.room === oldRoom) S.room = fresh().room;
+    lastTick = 0; A.duck(false);
+    save(); closeConfirm(); connect(); render();
+  });
+  $("musicBtn").addEventListener("click", function () {
+    A.unlock(); musicOn = !musicOn; U.store.set("wp-car-music", musicOn); syncMusic();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { if (confirmBox.hidden) openConfirm(); else closeConfirm(); }
+  });
+  $("fullBtn").addEventListener("click", function () {
+    var d = document;
+    if (d.fullscreenElement) d.exitFullscreen().catch(function () {});
+    else if (d.documentElement.requestFullscreen) d.documentElement.requestFullscreen().catch(function () {});
+  });
+
+  connect(); render(); syncMusic();
+})();
+</script>
+</body>
+</html>
